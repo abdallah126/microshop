@@ -63,8 +63,10 @@ helm lint charts/microshop
 After deploying the chart and running `./init-vault.sh`, verify that all pods are running and passing readiness/liveness probes:
 ```bash
 kubectl get pods -n microshop
-curl -i http://microshop.local/api/health
+curl -i [http://microshop.local/api/health](http://microshop.local/api/health)
 ```
+
+![Cluster Verification](verification.png)
 
 ## Security & Architecture Notes (Demo Environment)
 - **Vault Secrets:** `init-vault.sh` reads `JWT_SECRET`, `INTERNAL_TOKEN`, and `ADMIN_PASSWORD` from environment variables and falls back to **development-only defaults** if unset. In production, always supply strong secrets via environment variables.
