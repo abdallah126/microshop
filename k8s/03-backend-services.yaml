@@ -1,0 +1,215 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: microshop
+  labels:
+    app: user-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "microshop-role"
+        vault.hashicorp.com/agent-inject-secret-config: "secret/data/microshop"
+        vault.hashicorp.com/agent-inject-template-config: |
+          {{- with secret "secret/data/microshop" -}}
+          export JWT_SECRET="{{ .Data.data.JWT_SECRET }}"
+          export INTERNAL_TOKEN="{{ .Data.data.INTERNAL_TOKEN }}"
+          export ADMIN_PASSWORD="{{ .Data.data.ADMIN_PASSWORD }}"
+          {{- end -}}
+    spec:
+      containers:
+        - name: user-service
+          image: abdullahfath85/microshop-user-service:v1
+          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - configMapRef:
+                name: microshop-config
+          env:
+            - name: PORT
+              value: "3001"
+            - name: DATABASE_URL
+              value: "postgres://app:app@postgres:5432/users_db"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: microshop
+spec:
+  selector:
+    app: user-service
+  ports:
+    - port: 3001
+      targetPort: 3001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-service
+  namespace: microshop
+  labels:
+    app: product-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: product-service
+  template:
+    metadata:
+      labels:
+        app: product-service
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "microshop-role"
+        vault.hashicorp.com/agent-inject-secret-config: "secret/data/microshop"
+        vault.hashicorp.com/agent-inject-template-config: |
+          {{- with secret "secret/data/microshop" -}}
+          export JWT_SECRET="{{ .Data.data.JWT_SECRET }}"
+          export INTERNAL_TOKEN="{{ .Data.data.INTERNAL_TOKEN }}"
+          export ADMIN_PASSWORD="{{ .Data.data.ADMIN_PASSWORD }}"
+          {{- end -}}
+    spec:
+      containers:
+        - name: product-service
+          image: abdullahfath85/microshop-product-service:v1
+          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          ports:
+            - containerPort: 3002
+          envFrom:
+            - configMapRef:
+                name: microshop-config
+          env:
+            - name: PORT
+              value: "3002"
+            - name: DATABASE_URL
+              value: "postgres://app:app@postgres:5432/products_db"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service
+  namespace: microshop
+spec:
+  selector:
+    app: product-service
+  ports:
+    - port: 3002
+      targetPort: 3002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: microshop
+  labels:
+    app: order-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "microshop-role"
+        vault.hashicorp.com/agent-inject-secret-config: "secret/data/microshop"
+        vault.hashicorp.com/agent-inject-template-config: |
+          {{- with secret "secret/data/microshop" -}}
+          export JWT_SECRET="{{ .Data.data.JWT_SECRET }}"
+          export INTERNAL_TOKEN="{{ .Data.data.INTERNAL_TOKEN }}"
+          export ADMIN_PASSWORD="{{ .Data.data.ADMIN_PASSWORD }}"
+          {{- end -}}
+    spec:
+      containers:
+        - name: order-service
+          image: abdullahfath85/microshop-order-service:v1
+          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          ports:
+            - containerPort: 3003
+          envFrom:
+            - configMapRef:
+                name: microshop-config
+          env:
+            - name: PORT
+              value: "3003"
+            - name: DATABASE_URL
+              value: "postgres://app:app@postgres:5432/orders_db"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: microshop
+spec:
+  selector:
+    app: order-service
+  ports:
+    - port: 3003
+      targetPort: 3003
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: microshop
+  labels:
+    app: notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "microshop-role"
+        vault.hashicorp.com/agent-inject-secret-config: "secret/data/microshop"
+        vault.hashicorp.com/agent-inject-template-config: |
+          {{- with secret "secret/data/microshop" -}}
+          export JWT_SECRET="{{ .Data.data.JWT_SECRET }}"
+          export INTERNAL_TOKEN="{{ .Data.data.INTERNAL_TOKEN }}"
+          export ADMIN_PASSWORD="{{ .Data.data.ADMIN_PASSWORD }}"
+          {{- end -}}
+    spec:
+      containers:
+        - name: notification-service
+          image: abdullahfath85/microshop-notification-service:v1
+          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          ports:
+            - containerPort: 3004
+          envFrom:
+            - configMapRef:
+                name: microshop-config
+          env:
+            - name: PORT
+              value: "3004"
+            - name: DATABASE_URL
+              value: "postgres://app:app@postgres:5432/notifications_db"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: microshop
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - port: 3004
+      targetPort: 3004

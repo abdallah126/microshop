@@ -1,0 +1,59 @@
+{{- range $name, $svc := .Values.services }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-service
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app: {{ $name }}-service
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $name }}-service
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}-service
+      {{- if $.Values.vault.enabled }}
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: {{ $.Values.vault.role | quote }}
+        vault.hashicorp.com/agent-inject-secret-config: {{ $.Values.vault.secretPath | quote }}
+        vault.hashicorp.com/agent-inject-template-config: |
+          {{ "{{" }}- with secret "{{ $.Values.vault.secretPath }}" -{{ "}}" }}
+          export JWT_SECRET="{{ "{{" }} .Data.data.JWT_SECRET {{ "}}" }}"
+          export INTERNAL_TOKEN="{{ "{{" }} .Data.data.INTERNAL_TOKEN {{ "}}" }}"
+          export ADMIN_PASSWORD="{{ "{{" }} .Data.data.ADMIN_PASSWORD {{ "}}" }}"
+          {{ "{{" }}- end -{{ "}}" }}
+      {{- end }}
+    spec:
+      containers:
+        - name: {{ $name }}-service
+          image: "{{ $.Values.image.repositoryPrefix }}-{{ $name }}-service:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          ports:
+            - containerPort: {{ $svc.port }}
+          envFrom:
+            - configMapRef:
+                name: microshop-config
+          env:
+            - name: PORT
+              value: {{ $svc.port | quote }}
+            - name: DATABASE_URL
+              value: "postgres://{{ $.Values.postgres.user }}:{{ $.Values.postgres.password }}@postgres:5432/{{ $svc.dbName }}"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-service
+  namespace: {{ $.Release.Namespace }}
+spec:
+  selector:
+    app: {{ $name }}-service
+  ports:
+    - port: {{ $svc.port }}
+      targetPort: {{ $svc.port }}
+---
+{{- end }}

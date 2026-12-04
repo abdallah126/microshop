@@ -1,0 +1,86 @@
+image:
+  repositoryPrefix: abdullahfath85/microshop
+  tag: v1
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  className: nginx
+  host: microshop.local
+
+config:
+  adminEmail: admin@shop.local
+
+vault:
+  enabled: true
+  role: microshop-role
+  secretPath: secret/data/microshop
+
+postgres:
+  image: postgres:16-alpine
+  user: app
+  password: app
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+redis:
+  image: redis:7-alpine
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+gateway:
+  replicas: 1
+  port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 400m
+      memory: 256Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 70
+
+services:
+  user:
+    replicas: 1
+    port: 3001
+    dbName: users_db
+  product:
+    replicas: 1
+    port: 3002
+    dbName: products_db
+  order:
+    replicas: 1
+    port: 3003
+    dbName: orders_db
+  notification:
+    replicas: 1
+    port: 3004
+    dbName: notifications_db
+
+quota:
+  pods: "25"
+  requestsCpu: "4"
+  requestsMemory: 4Gi
+  limitsCpu: "6"
+  limitsMemory: 6Gi
+
+limitRange:
+  defaultRequestCpu: 50m
+  defaultRequestMemory: 64Mi
+  defaultLimitCpu: 200m
+  defaultLimitMemory: 192Mi

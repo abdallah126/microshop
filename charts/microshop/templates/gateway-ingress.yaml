@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: gateway
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+      {{- if .Values.vault.enabled }}
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: {{ .Values.vault.role | quote }}
+        vault.hashicorp.com/agent-inject-secret-config: {{ .Values.vault.secretPath | quote }}
+        vault.hashicorp.com/agent-inject-template-config: |
+          {{ "{{" }}- with secret "{{ .Values.vault.secretPath }}" -{{ "}}" }}
+          export JWT_SECRET="{{ "{{" }} .Data.data.JWT_SECRET {{ "}}" }}"
+          export INTERNAL_TOKEN="{{ "{{" }} .Data.data.INTERNAL_TOKEN {{ "}}" }}"
+          export ADMIN_PASSWORD="{{ "{{" }} .Data.data.ADMIN_PASSWORD {{ "}}" }}"
+          {{ "{{" }}- end -{{ "}}" }}
+      {{- end }}
+    spec:
+      containers:
+        - name: gateway
+          image: "{{ .Values.image.repositoryPrefix }}-gateway:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          ports:
+            - containerPort: {{ .Values.gateway.port }}
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}
+          envFrom:
+            - configMapRef:
+                name: microshop-config
+          env:
+            - name: PORT
+              value: {{ .Values.gateway.port | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: gateway
+  ports:
+    - port: {{ .Values.gateway.port }}
+      targetPort: {{ .Values.gateway.port }}
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: microshop-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: {{ .Values.gateway.port }}
+{{- end }}

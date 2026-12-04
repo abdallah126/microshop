@@ -1,94 +1,44 @@
-# Microshop: 5 microservices + frontend + Postgres + Redis
+# Microshop Microservices on Kubernetes (Helm & HashiCorp Vault)
 
-```
- Browser (frontend/)
-    │  HTTP  /  and  /api/*
-    ▼
- ┌──────────────┐  JWT auth · Redis rate-limit · token revocation · serves the SPA
- │   gateway    │──────────────────────────────────────────────────────────────┐
- └──┬────┬────┬─┘                                                              │
-    │    │    │    (x-internal-token + x-user-* headers)                       │
-    ▼    ▼    ▼                       ▼                                         │
- user-svc  product-svc ◄── HTTP ── order-svc        notification-svc           │
- :3001     :3002     (reserve/release) :3003          :3004                     │
-    │         │                         │                ▲                      │
-    │         │                         │   Redis Stream │ "events"             │
-    └─────────┴──── publish events ─────┴───────────────┘                      │
-    │         │                         │                │                      │
- users_db  products_db              orders_db      notifications_db   (Postgres, one DB per service)
-    └─────────────── Redis: cache · sessions/revocation · rate limit · event stream ──┘
-```
+Production-style deployment of the **Microshop** microservices architecture on Kubernetes using **Helm**, **HashiCorp Vault**, **Calico Network Policies**, and **NGINX Ingress**.
 
-| Service | Responsibility | Data | Cache / Redis use |
-|---|---|---|---|
-| **gateway** | Single entry point, JWT verification, routing, frontend hosting, aggregated `/api/health` | none | rate limiting, revoked-token check |
-| **user-service** | Register / login / logout / profile / admin user list | `users_db` | profile cache, token blacklist, login brute-force counter |
-| **product-service** | Catalogue + admin CRUD + atomic stock reservation | `products_db` | cache-aside for list & items, invalidated on every write |
-| **order-service** | Place / list / cancel orders (saga: reserve stock → persist → compensate on failure), idempotency keys | `orders_db` | per-user order cache, idempotency keys |
-| **notification-service** | Consumes domain events and creates in-app notifications | `notifications_db` | Redis Streams consumer group, unread-count cache |
+## Architecture Overview
 
-Events on the `events` stream: `user.registered`, `order.created`, `order.cancelled`, `product.created`.
+- **Services:** `gateway`, `user-service`, `product-service`, `order-service`, `notification-service` (Node.js)
+- **Databases:** PostgreSQL 16 (with automated multi-database initialization) & Redis 7
+- **Secrets Management:** HashiCorp Vault Agent Injector (dynamic injection via `/vault/secrets/config`)
+- **Security:** Zero-Trust Calico `NetworkPolicy` rules (`default-deny-all` with least-privilege ingress rules)
+- **Resource Governance & Scaling:** Namespace `ResourceQuota`, `LimitRange`, and `HorizontalPodAutoscaler` (HPA) on the Gateway
+- **Packaging:** Umbrella Helm Chart under `charts/microshop`
 
-## Run with Docker (recommended)
+## Project Structure
 
-```bash
-cp .env.example .env        # change secrets for anything non-local
-docker compose up --build
-```
-Open **http://localhost:8080**. Admin demo account: `admin@shop.local` / `admin123`.
+    .
+    ├── charts/
+    │   └── microshop/
+    │       ├── Chart.yaml
+    │       ├── values.yaml
+    │       └── templates/
+    │           ├── backend-services.yaml
+    │           ├── config.yaml
+    │           ├── databases.yaml
+    │           ├── gateway-ingress.yaml
+    │           └── security-scaling.yaml
+    ├── k8s/
+    ├── init-vault.sh
+    └── README.md
 
-Only the gateway is exposed. To run the tests against the compose stack, also expose Postgres/Redis
-(e.g. a `docker-compose.override.yml` mapping `5432:5432` and `6379:6379`) then:
+## Quick Start Deployment
 
-```bash
-./scripts/test.sh
-```
+1. **Initialize Vault policies, Kubernetes auth, and secrets:**
 
-## Run without Docker
+       ./init-vault.sh
 
-Needs Node 20+, PostgreSQL 14+ binaries and `redis-server` on the PATH (run as a non-root user):
+2. **Deploy the application via Helm:**
 
-```bash
-./scripts/run-local.sh           # starts Postgres(5433), Redis(6380), all services, gateway(8080)
-./scripts/run-local.sh --test    # same, then runs the API/integration suite
-```
+       helm install microshop ./charts/microshop -n microshop --create-namespace
 
-## Tests
+3. **Verify deployment and health endpoint:**
 
-* `tests/e2e.test.js`: 21 API/integration tests through the gateway, checking Postgres and Redis directly:
-  health of every service's DB + cache, frontend serving, security (gateway bypass, header spoofing,
-  path traversal to internal routes, roles), registration/login/bcrypt storage, cache HIT/MISS and
-  invalidation, cross-service ordering, no partial reservation on insufficient stock, idempotency,
-  order isolation between users, cancel → stock release, **no overselling under 12 concurrent orders**,
-  async notifications via Redis Streams (all events acked), logout revocation, rate-limit headers.
-* `tests/ui.test.js`: 3 headless-browser tests of the real frontend: register → shop → cart → order →
-  stock updates → notifications badge → cancel → logout, plus the admin flow and error handling.
-
-## API (through the gateway)
-
-| Method | Path | Auth |
-|---|---|---|
-| POST | `/api/users/register`, `/api/users/login` | public |
-| POST | `/api/users/logout` · GET/PATCH `/api/users/me` | user |
-| GET | `/api/users` | admin |
-| GET | `/api/products`, `/api/products/:id` | public |
-| POST/PATCH/DELETE | `/api/products[/:id]` | admin |
-| POST | `/api/orders` (optional `Idempotency-Key` header) | user |
-| GET | `/api/orders`, `/api/orders/:id` · POST `/api/orders/:id/cancel` | user (own) / admin |
-| GET | `/api/notifications`, `/api/notifications/unread-count` | user |
-| POST | `/api/notifications/:id/read`, `/api/notifications/read-all` | user |
-| GET | `/api/health` | public |
-
-## Project layout
-
-```
-docker-compose.yml   infra/postgres/init.sql   .env.example
-frontend/            index.html · app.js · styles.css (vanilla JS, no build step)
-services/<name>/     package.json · Dockerfile · src/index.js · src/lib/ (copied from shared/)
-shared/lib/          log · db · redis (cache + events) · http (app, auth, errors)
-scripts/             run-local.sh · test.sh · sync-shared.sh
-tests/               e2e.test.js · ui.test.js
-```
-
-Each service ships its own copy of `shared/lib` so it can be built and deployed independently.
-Edit `shared/lib/*` then run `./scripts/sync-shared.sh`.
+       kubectl get pods -n microshop
+       curl -s http://microshop.local/api/health
