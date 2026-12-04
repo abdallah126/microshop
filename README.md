@@ -42,3 +42,23 @@ Production-style deployment of the **Microshop** microservices architecture on K
 
        kubectl get pods -n microshop
        curl -s http://microshop.local/api/health
+
+---
+
+## Validation & Verification
+
+### Helm Chart Linting
+```bash
+helm lint charts/microshop
+==> Linting charts/microshop
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+kubectl get pods -n microshop
+curl -i http://microshop.local/api/health
+Security & Architecture Notes (Demo Environment)
+Vault Secrets: init-vault.sh reads JWT_SECRET, INTERNAL_TOKEN, ADMIN_PASSWORD, and DB_PASSWORD from environment variables and falls back to development-only defaults if unset. In production, always supply strong secrets via environment variables.
+
+Database Credentials & Persistence: PostgreSQL uses default demo credentials (app/app) in values.yaml and runs with ephemeral storage (without a PersistentVolumeClaim) for lightweight evaluation and rapid teardown.
+
+Network Isolation: Enforced via default-deny NetworkPolicy rules restricting ingress to PostgreSQL (5432) and Redis (6379) strictly to backend microservices (blocking direct access from gateway).

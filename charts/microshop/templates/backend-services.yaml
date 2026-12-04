@@ -32,9 +32,27 @@ spec:
         - name: {{ $name }}-service
           image: "{{ $.Values.image.repositoryPrefix }}-{{ $name }}-service:{{ $.Values.image.tag }}"
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
-          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              if [ -f /vault/secrets/config ]; then
+                source /vault/secrets/config
+              fi
+              exec node src/index.js
           ports:
             - containerPort: {{ $svc.port }}
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ $svc.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ $svc.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
           envFrom:
             - configMapRef:
                 name: microshop-config

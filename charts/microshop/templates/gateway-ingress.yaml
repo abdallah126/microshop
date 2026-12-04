@@ -31,9 +31,27 @@ spec:
         - name: gateway
           image: "{{ .Values.image.repositoryPrefix }}-gateway:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/bin/sh", "-c", "source /vault/secrets/config && node src/index.js"]
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              if [ -f /vault/secrets/config ]; then
+                source /vault/secrets/config
+              fi
+              exec node src/index.js
           ports:
             - containerPort: {{ .Values.gateway.port }}
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ .Values.gateway.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: {{ .Values.gateway.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
           resources:
             {{- toYaml .Values.gateway.resources | nindent 12 }}
           envFrom:

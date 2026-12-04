@@ -80,7 +80,15 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - user-service
+                  - product-service
+                  - order-service
+                  - notification-service
       ports:
         - protocol: TCP
           port: 5432

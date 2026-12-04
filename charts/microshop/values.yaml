@@ -76,7 +76,7 @@ quota:
   pods: "25"
   requestsCpu: "4"
   requestsMemory: 4Gi
-  limitsCpu: "6"
+  limitsCpu: "10"
   limitsMemory: 6Gi
 
 limitRange:
