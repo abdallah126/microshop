@@ -43,13 +43,13 @@ spec:
             - containerPort: {{ $svc.port }}
           livenessProbe:
             httpGet:
-              path: /api/health
+              path: /health
               port: {{ $svc.port }}
             initialDelaySeconds: 15
             periodSeconds: 20
           readinessProbe:
             httpGet:
-              path: /api/health
+              path: /health
               port: {{ $svc.port }}
             initialDelaySeconds: 5
             periodSeconds: 10

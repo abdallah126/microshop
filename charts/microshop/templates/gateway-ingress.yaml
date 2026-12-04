@@ -42,13 +42,13 @@ spec:
             - containerPort: {{ .Values.gateway.port }}
           livenessProbe:
             httpGet:
-              path: /api/health
+              path: /health
               port: {{ .Values.gateway.port }}
             initialDelaySeconds: 15
             periodSeconds: 20
           readinessProbe:
             httpGet:
-              path: /api/health
+              path: /health
               port: {{ .Values.gateway.port }}
             initialDelaySeconds: 5
             periodSeconds: 10

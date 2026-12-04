@@ -1,6 +1,6 @@
 image:
   repositoryPrefix: abdullahfath85/microshop
-  tag: v1
+  tag: v2
   pullPolicy: IfNotPresent
 
 ingress:

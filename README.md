@@ -50,15 +50,23 @@ Production-style deployment of the **Microshop** microservices architecture on K
 ### Helm Chart Linting
 ```bash
 helm lint charts/microshop
+```
+**Expected Output:**
+```text
 ==> Linting charts/microshop
 [INFO] Chart.yaml: icon is recommended
 
 1 chart(s) linted, 0 chart(s) failed
+```
+
+### Cluster & Health Verification
+After deploying the chart and running `./init-vault.sh`, verify that all pods are running and passing readiness/liveness probes:
+```bash
 kubectl get pods -n microshop
 curl -i http://microshop.local/api/health
-Security & Architecture Notes (Demo Environment)
-Vault Secrets: init-vault.sh reads JWT_SECRET, INTERNAL_TOKEN, ADMIN_PASSWORD, and DB_PASSWORD from environment variables and falls back to development-only defaults if unset. In production, always supply strong secrets via environment variables.
+```
 
-Database Credentials & Persistence: PostgreSQL uses default demo credentials (app/app) in values.yaml and runs with ephemeral storage (without a PersistentVolumeClaim) for lightweight evaluation and rapid teardown.
-
-Network Isolation: Enforced via default-deny NetworkPolicy rules restricting ingress to PostgreSQL (5432) and Redis (6379) strictly to backend microservices (blocking direct access from gateway).
+## Security & Architecture Notes (Demo Environment)
+- **Vault Secrets:** `init-vault.sh` reads `JWT_SECRET`, `INTERNAL_TOKEN`, and `ADMIN_PASSWORD` from environment variables and falls back to **development-only defaults** if unset. In production, always supply strong secrets via environment variables.
+- **Database Credentials & Persistence:** PostgreSQL uses default demo credentials (`app/app`)  in `values.yaml` and runs with ephemeral storage (without a `PersistentVolumeClaim`) for lightweight evaluation and rapid teardown.
+- **Network Isolation:** Enforced via default-deny `NetworkPolicy` rules restricting ingress to PostgreSQL (`5432`) strictly to backend microservices (blocking direct access from `gateway`), while allowing `gateway` and backend services access to Redis (`6379`) for rate limiting and token revocation checks.

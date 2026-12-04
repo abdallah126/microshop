@@ -5,7 +5,6 @@ set -euo pipefail
 JWT_SECRET="${JWT_SECRET:-dev-only-jwt-secret-change-in-prod}"
 INTERNAL_TOKEN="${INTERNAL_TOKEN:-dev-only-internal-token-change-in-prod}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-dev-only-admin-pass}"
-DB_PASSWORD="${DB_PASSWORD:-app}"
 
 echo "Configuring Vault Kubernetes Auth and KV secrets..."
 kubectl exec -n vault vault-0 -- vault auth enable kubernetes || true
@@ -19,7 +18,6 @@ kubectl exec -n vault vault-0 -- vault kv put secret/microshop \
   JWT_SECRET="$JWT_SECRET" \
   INTERNAL_TOKEN="$INTERNAL_TOKEN" \
   ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-  DB_PASSWORD="$DB_PASSWORD"
 
 kubectl exec -n vault vault-0 -- sh -c '
 vault policy write microshop-policy - <<POLICY
