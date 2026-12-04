@@ -17,7 +17,7 @@ vault write auth/kubernetes/config \
 kubectl exec -n vault vault-0 -- vault kv put secret/microshop \
   JWT_SECRET="$JWT_SECRET" \
   INTERNAL_TOKEN="$INTERNAL_TOKEN" \
-  ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+  ADMIN_PASSWORD="$ADMIN_PASSWORD"
 
 kubectl exec -n vault vault-0 -- sh -c '
 vault policy write microshop-policy - <<POLICY
